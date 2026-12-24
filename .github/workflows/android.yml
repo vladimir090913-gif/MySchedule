@@ -1,3 +1,4 @@
+
 name: Build Моё расписание APK
 
 on:
@@ -22,6 +23,25 @@ jobs:
       - name: Extract project
         run: unzip -q MySchedule-project.zip -d project
 
+      - name: Install new MainActivity
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import shutil
+
+          source = Path("MainActivity.java")
+          if not source.exists():
+              raise SystemExit("MainActivity.java not found in repository root")
+
+          targets = list(Path("project").rglob("MainActivity.java"))
+          if not targets:
+              raise SystemExit("MainActivity.java not found in extracted project")
+
+          target = targets[0]
+          shutil.copy2(source, target)
+          print("Installed new MainActivity:", target)
+          PY
+
       - name: Configure OCR
         run: |
           python3 - <<'PY'
@@ -35,7 +55,8 @@ jobs:
           for f in settings:
               s = f.read_text()
               if "https://jitpack.io" not in s:
-                  pos = s.find("repositories {", s.find("dependencyResolutionManagement"))
+                  start = s.find("dependencyResolutionManagement")
+                  pos = s.find("repositories {", start)
                   if pos < 0:
                       raise SystemExit("Repositories block not found")
                   pos += len("repositories {")
@@ -88,12 +109,6 @@ jobs:
               else:
                   s = s.replace('<application',
                                 '<application android:label="@string/app_name"', 1)
-              f.write_text(s)
-
-          for f in Path("project").rglob("MainActivity.java"):
-              s = f.read_text()
-              s = s.replace("MYSCHEDULE  ✦", "МОЁ РАСПИСАНИЕ  ✦")
-              s = s.replace("MYSCHEDULE ✦", "МОЁ РАСПИСАНИЕ ✦")
               f.write_text(s)
 
           for f in Path("project").rglob("ScheduleWidgetProvider.java"):
