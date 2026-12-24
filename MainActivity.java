@@ -34,7 +34,6 @@ import java.util.List;
 import java.util.Locale;
 
 public class MainActivity extends Activity {
-
     private final String[] days = {
             "Воскресенье", "Понедельник", "Вторник",
             "Среда", "Четверг", "Пятница", "Суббота"
@@ -46,7 +45,6 @@ public class MainActivity extends Activity {
     private int selectedDay;
     private LinearLayout list;
     private TextView todaySummary;
-
     private Uri timetableUri;
     private Uri bellsUri;
 
@@ -99,15 +97,13 @@ public class MainActivity extends Activity {
         root.addView(text("МОЁ РАСПИСАНИЕ  ✦", 12, purple, true));
 
         TextView title = text("Моё расписание", 30, Color.WHITE, true);
-        LinearLayout.LayoutParams tp =
-                new LinearLayout.LayoutParams(-1, -2);
+        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-1, -2);
         tp.topMargin = dp(8);
         root.addView(title, tp);
 
         TextView hint = text(
                 "Уроки, кабинеты и время — всё в одном месте.",
-                14, muted, false
-        );
+                14, muted, false);
         tp = new LinearLayout.LayoutParams(-1, -2);
         tp.topMargin = dp(5);
         root.addView(hint, tp);
@@ -115,13 +111,11 @@ public class MainActivity extends Activity {
         LinearLayout hero = vertical();
         hero.setPadding(dp(18), dp(17), dp(18), dp(17));
         hero.setBackground(shape(card, dp(22)));
-
         tp = new LinearLayout.LayoutParams(-1, -2);
         tp.topMargin = dp(24);
         root.addView(hero, tp);
 
         hero.addView(text("СЕГОДНЯ", 10, muted, true));
-
         todaySummary = text("", 23, Color.WHITE, true);
         tp = new LinearLayout.LayoutParams(-1, -2);
         tp.topMargin = dp(8);
@@ -137,8 +131,7 @@ public class MainActivity extends Activity {
         TextView importHint = text(
                 "Выбери фото расписания уроков и фото звонков. " +
                 "Распознавание выполняется на телефоне.",
-                13, muted, false
-        );
+                13, muted, false);
         tp = new LinearLayout.LayoutParams(-1, -2);
         tp.topMargin = dp(7);
         root.addView(importHint, tp);
@@ -169,10 +162,7 @@ public class MainActivity extends Activity {
 
         Spinner spinner = new Spinner(this);
         ArrayAdapter<String> adapter = new ArrayAdapter<>(
-                this,
-                android.R.layout.simple_spinner_dropdown_item,
-                days
-        );
+                this, android.R.layout.simple_spinner_dropdown_item, days);
         spinner.setAdapter(adapter);
         spinner.setSelection(selectedDay - 1);
         spinner.setBackground(shape(card, dp(14)));
@@ -192,8 +182,7 @@ public class MainActivity extends Activity {
 
                     public void onNothingSelected(
                             android.widget.AdapterView<?> p) {}
-                }
-        );
+                });
 
         list = vertical();
         tp = new LinearLayout.LayoutParams(-1, -2);
@@ -209,8 +198,7 @@ public class MainActivity extends Activity {
         TextView foot = text(
                 "Нажми и удерживай урок, чтобы удалить его. " +
                 "Виджет обновляется автоматически.",
-                12, muted, false
-        );
+                12, muted, false);
         tp = new LinearLayout.LayoutParams(-1, -2);
         tp.topMargin = dp(18);
         root.addView(foot, tp);
@@ -240,7 +228,6 @@ public class MainActivity extends Activity {
     protected void onActivityResult(
             int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-
         if (resultCode != RESULT_OK || data == null ||
                 data.getData() == null) return;
 
@@ -257,8 +244,7 @@ public class MainActivity extends Activity {
 
     private void recognizeBoth() {
         if (timetableUri == null || bellsUri == null) {
-            Toast.makeText(this,
-                    "Сначала выбери обе фотографии",
+            Toast.makeText(this, "Сначала выбери обе фотографии",
                     Toast.LENGTH_LONG).show();
             return;
         }
@@ -275,15 +261,12 @@ public class MainActivity extends Activity {
                 if (timetableText == null || bellsText == null) {
                     new AlertDialog.Builder(this)
                             .setTitle("Не удалось распознать")
-                            .setMessage(
-                                    "Проверь, что фотографии доступны " +
-                                    "и файл русского OCR установлен."
-                            )
+                            .setMessage("Проверь, что фотографии доступны " +
+                                    "и файл русского OCR установлен.")
                             .setPositiveButton("Понятно", null)
                             .show();
                     return;
                 }
-
                 showRecognizedText(timetableText, bellsText);
             });
         }).start();
@@ -291,14 +274,13 @@ public class MainActivity extends Activity {
 
     private String recognizeImage(Uri uri) {
         TessBaseAPI tess = null;
+        Bitmap bitmap = null;
 
         try {
             File base = new File(getFilesDir(), "tesseract");
             File tessdata = new File(base, "tessdata");
 
-            if (!tessdata.exists() && !tessdata.mkdirs()) {
-                return null;
-            }
+            if (!tessdata.exists() && !tessdata.mkdirs()) return null;
 
             File trainedData = new File(tessdata, "rus.traineddata");
 
@@ -307,7 +289,6 @@ public class MainActivity extends Activity {
                              getAssets().open("tessdata/rus.traineddata");
                      FileOutputStream output =
                              new FileOutputStream(trainedData)) {
-
                     byte[] buffer = new byte[8192];
                     int count;
                     while ((count = input.read(buffer)) != -1) {
@@ -316,7 +297,6 @@ public class MainActivity extends Activity {
                 }
             }
 
-            Bitmap bitmap;
             try (InputStream input =
                          getContentResolver().openInputStream(uri)) {
                 bitmap = BitmapFactory.decodeStream(input);
@@ -325,30 +305,29 @@ public class MainActivity extends Activity {
             if (bitmap == null) return null;
 
             tess = new TessBaseAPI();
-
-            if (!tess.init(base.getAbsolutePath(), "rus")) {
-                bitmap.recycle();
-                return null;
-            }
+            if (!tess.init(base.getAbsolutePath(), "rus")) return null;
 
             tess.setImage(bitmap);
             String result = tess.getUTF8Text();
 
-            tess.end();
+            tess.recycle();
             tess = null;
 
             bitmap.recycle();
+            bitmap = null;
 
-            if (result == null) return "";
-            return result.trim();
+            return result == null ? "" : result.trim();
 
         } catch (Exception e) {
             return null;
         } finally {
             if (tess != null) {
                 try {
-                    tess.end();
+                    tess.recycle();
                 } catch (Exception ignored) {}
+            }
+            if (bitmap != null && !bitmap.isRecycled()) {
+                bitmap.recycle();
             }
         }
     }
@@ -374,7 +353,6 @@ public class MainActivity extends Activity {
 
     private void renderLessons() {
         if (list == null) return;
-
         list.removeAllViews();
 
         List<ScheduleStore.Lesson> all = ScheduleStore.all(this);
@@ -387,8 +365,7 @@ public class MainActivity extends Activity {
         if (dayLessons.isEmpty()) {
             TextView empty = text(
                     "Пока пусто. Добавь сюда свои уроки 🙂",
-                    14, muted, false
-            );
+                    14, muted, false);
             empty.setPadding(dp(6), dp(18), dp(6), dp(18));
             list.addView(empty);
             return;
@@ -421,8 +398,7 @@ public class MainActivity extends Activity {
             info.addView(text(
                     "Кабинет: " +
                     (lesson.room.isEmpty() ? "—" : lesson.room),
-                    12, muted, false
-            ));
+                    12, muted, false));
 
             row.setOnLongClickListener(v -> {
                 new AlertDialog.Builder(this)
@@ -458,7 +434,6 @@ public class MainActivity extends Activity {
 
         Button start = smallButton("Начало: 08:30");
         Button end = smallButton("Конец: 09:15");
-
         times.addView(start, new LinearLayout.LayoutParams(0, dp(48), 1));
         times.addView(end, new LinearLayout.LayoutParams(0, dp(48), 1));
 
@@ -469,7 +444,8 @@ public class MainActivity extends Activity {
         end.setOnClickListener(v -> pickTime(b, end, "Конец"));
 
         new AlertDialog.Builder(this)
-                .setTitle("Новый урок · " + ScheduleStore.dayName(selectedDay))
+                .setTitle("Новый урок · " +
+                        ScheduleStore.dayName(selectedDay))
                 .setView(box)
                 .setNegativeButton("Отмена", null)
                 .setPositiveButton("Сохранить", (d, w) -> {
@@ -477,8 +453,7 @@ public class MainActivity extends Activity {
                     String r = room.getText().toString().trim();
 
                     if (s.isEmpty()) {
-                        Toast.makeText(this,
-                                "Введи название предмета",
+                        Toast.makeText(this, "Введи название предмета",
                                 Toast.LENGTH_SHORT).show();
                         return;
                     }
@@ -493,9 +468,7 @@ public class MainActivity extends Activity {
 
                     List<ScheduleStore.Lesson> x = ScheduleStore.all(this);
                     x.add(new ScheduleStore.Lesson(
-                            s, r, a[0], b[0], selectedDay
-                    ));
-
+                            s, r, a[0], b[0], selectedDay));
                     ScheduleStore.save(this, x);
                     renderLessons();
                     updateTodaySummary();
@@ -534,7 +507,6 @@ public class MainActivity extends Activity {
 
     private void pickTime(String[] value, Button button, String label) {
         Calendar c = Calendar.getInstance();
-
         new TimePickerDialog(this, (v, h, m) -> {
             value[0] = String.format(Locale.US, "%02d:%02d", h, m);
             button.setText(label + ": " + value[0]);
@@ -547,15 +519,13 @@ public class MainActivity extends Activity {
 
         int day = Calendar.getInstance().get(Calendar.DAY_OF_WEEK);
         int count = 0;
-
         for (ScheduleStore.Lesson l : ScheduleStore.all(this)) {
             if (l.day == day) count++;
         }
 
         todaySummary.setText(
                 count == 0 ? "Сегодня без уроков" :
-                        count + " урок(ов) сегодня"
-        );
+                        count + " урок(ов) сегодня");
     }
 
     private int dp(int v) {
