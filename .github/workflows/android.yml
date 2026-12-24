@@ -22,6 +22,27 @@ jobs:
       - name: Extract project
         run: unzip -q MySchedule-project.zip -d project
 
+      - name: Install launcher icon
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re, shutil
+
+          manifests = list(Path("project").rglob("AndroidManifest.xml"))
+          if not manifests:
+              raise SystemExit("AndroidManifest.xml not found")
+
+          manifest = manifests[0]
+          res = manifest.parent / "res"
+          (res / "drawable-nodpi").mkdir(parents=True, exist_ok=True)
+          shutil.copy2("myschedule_icon.png", res / "drawable-nodpi" / "ic_launcher.png")
+
+          content = manifest.read_text()
+          content = re.sub(r'<application\b', '<application android:icon="@drawable/ic_launcher"', content, count=1)
+          manifest.write_text(content)
+          print("Launcher icon installed:", manifest)
+          PY
+
       - name: Build APK
         run: |
           FILE=$(find project -name settings.gradle -o -name settings.gradle.kts | head -n 1)
