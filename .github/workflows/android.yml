@@ -22,77 +22,49 @@ jobs:
       - name: Extract project
         run: unzip -q MySchedule-project.zip -d project
 
-      - name: Add JitPack repository
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-
-          files = list(Path("project").rglob("settings.gradle")) + list(Path("project").rglob("settings.gradle.kts"))
-
-          if not files:
-              raise SystemExit("settings.gradle not found")
-
-          for f in files:
-              s = f.read_text()
-
-              if "https://jitpack.io" in s:
-                  continue
-
-              start = s.find("dependencyResolutionManagement")
-
-              if start >= 0:
-                  pos = s.find("repositories {", start)
-                  if pos < 0:
-                      raise SystemExit("Repositories block not found")
-                  pos += len("repositories {")
-                  s = s[:pos] + '\n        maven { url = uri("https://jitpack.io") }\n' + s[pos:]
-              else:
-                  s += '\n\ndependencyResolutionManagement {\n    repositories {\n        maven { url = uri("https://jitpack.io") }\n    }\n}\n'
-
-              f.write_text(s)
-
-          print("JitPack repository added")
-          PY
-
-      - name: Install Russian offline OCR
+      - name: Configure OCR
         run: |
           python3 - <<'PY'
           from pathlib import Path
           import urllib.request
 
-          candidates = list(Path("project").rglob("build.gradle"))
-          candidates = [p for p in candidates if p.parent.name == "app"]
+          settings = list(Path("project").rglob("settings.gradle"))
+          if not settings:
+              raise SystemExit("settings.gradle not found")
 
-          if not candidates:
-              candidates = [p for p in Path("project").rglob("build.gradle.kts") if p.parent.name == "app"]
+          for f in settings:
+              s = f.read_text()
+              if "https://jitpack.io" not in s:
+                  pos = s.find("repositories {", s.find("dependencyResolutionManagement"))
+                  if pos < 0:
+                      raise SystemExit("Repositories block not found")
+                  pos += len("repositories {")
+                  s = s[:pos] + '\n        maven { url = uri("https://jitpack.io") }\n' + s[pos:]
+                  f.write_text(s)
 
-          if not candidates:
-              raise SystemExit("App Gradle file not found")
+          apps = [p for p in Path("project").rglob("build.gradle")
+                  if p.parent.name == "app"]
+          if not apps:
+              raise SystemExit("App build.gradle not found")
 
-          gradle = candidates[0]
+          gradle = apps[0]
           s = gradle.read_text()
-          dep = "cz.adaptech.tesseract4android:tesseract4android:4.7.0"
-
-          if dep not in s:
-              if gradle.name.endswith(".kts"):
-                  block = '\ndependencies {\n    implementation("' + dep + '")\n}\n'
-              else:
-                  block = "\ndependencies {\n    implementation '" + dep + "'\n}\n"
-
-              s += block
+          dep = "implementation 'cz.adaptech.tesseract4android:tesseract4android:4.9.0'"
+          if "tesseract4android" not in s:
+              s += "\ndependencies {\n    " + dep + "\n}\n"
               gradle.write_text(s)
 
           assets = gradle.parent / "src/main/assets/tessdata"
           assets.mkdir(parents=True, exist_ok=True)
 
-          url = "https://github.com/tesseract-ocr/tessdata_fast/raw/main/rus.traineddata"
+          url = "https://github.com/tesseract-ocr/tessdata/raw/4.0.0/rus.traineddata"
           target = assets / "rus.traineddata"
           urllib.request.urlretrieve(url, target)
 
           if target.stat().st_size < 1000000:
               raise SystemExit("Russian OCR model download failed")
 
-          print("Russian OCR model installed")
+          print("OCR configured successfully")
           PY
 
       - name: Rename app and widget
@@ -103,31 +75,19 @@ jobs:
 
           for f in Path("project").rglob("strings.xml"):
               s = f.read_text()
-              s, n = re.subn(
+              s = re.sub(
                   r'(<string\s+name="app_name"[^>]*>).*?(</string>)',
-                  r'\1Моё расписание\2',
-                  s,
-                  count=1
-              )
-              if n:
-                  f.write_text(s)
+                  r'\1Моё расписание\2', s, count=1)
+              f.write_text(s)
 
           for f in Path("project").rglob("AndroidManifest.xml"):
               s = f.read_text()
-              if re.search(r'android:label="[^"]*"', s):
-                  s = re.sub(
-                      r'android:label="[^"]*"',
-                      'android:label="@string/app_name"',
-                      s,
-                      count=1
-                  )
+              if 'android:label=' in s:
+                  s = re.sub(r'android:label="[^"]*"',
+                             'android:label="@string/app_name"', s, count=1)
               else:
-                  s = re.sub(
-                      r'<application\b',
-                      '<application android:label="@string/app_name"',
-                      s,
-                      count=1
-                  )
+                  s = s.replace('<application',
+                                '<application android:label="@string/app_name"', 1)
               f.write_text(s)
 
           for f in Path("project").rglob("MainActivity.java"):
@@ -140,18 +100,7 @@ jobs:
               s = f.read_text()
               s = s.replace(
                   "Открой MySchedule, чтобы посмотреть неделю",
-                  "Открой «Моё расписание», чтобы посмотреть неделю"
-              )
-              f.write_text(s)
-
-          for f in list(Path("project").rglob("settings.gradle")) + list(Path("project").rglob("settings.gradle.kts")):
-              s = f.read_text()
-              s = re.sub(
-                  r"""rootProject\.name\s*=\s*['"][^'"]*['"]""",
-                  "rootProject.name = 'MoeRaspisanie'",
-                  s,
-                  count=1
-              )
+                  "Открой «Моё расписание», чтобы посмотреть неделю")
               f.write_text(s)
           PY
 
@@ -170,12 +119,9 @@ jobs:
               s, n = re.subn(
                   r'<View\b[^>]*/>',
                   '<TextView android:layout_width="match_parent" android:layout_height="1dp" android:background="#34343D" android:text="" />',
-                  s,
-                  count=1
-              )
-              if n == 0:
-                  raise SystemExit("Divider not found")
-              f.write_text(s)
+                  s, count=1)
+              if n:
+                  f.write_text(s)
           PY
 
       - name: Install launcher icon
@@ -186,7 +132,7 @@ jobs:
 
           manifests = list(Path("project").rglob("AndroidManifest.xml"))
           if not manifests:
-              raise SystemExit("AndroidManifest.xml not found")
+              raise SystemExit("Manifest not found")
 
           manifest = manifests[0]
           res = manifest.parent / "res"
@@ -194,22 +140,19 @@ jobs:
 
           shutil.copy2(
               "myschedule_icon.png",
-              res / "drawable-nodpi" / "ic_launcher.png"
-          )
+              res / "drawable-nodpi" / "ic_launcher.png")
 
-          content = manifest.read_text()
-          if 'android:icon=' not in content:
-              content = content.replace(
+          s = manifest.read_text()
+          if 'android:icon=' not in s:
+              s = s.replace(
                   '<application',
-                  '<application android:icon="@drawable/ic_launcher"',
-                  1
-              )
-          manifest.write_text(content)
+                  '<application android:icon="@drawable/ic_launcher"', 1)
+          manifest.write_text(s)
           PY
 
       - name: Build APK
         run: |
-          FILE=$(find project -name settings.gradle -o -name settings.gradle.kts | head -n 1)
+          FILE=$(find project -name settings.gradle | head -n 1)
           DIR=$(dirname "$FILE")
           cd "$DIR"
           gradle assembleDebug
