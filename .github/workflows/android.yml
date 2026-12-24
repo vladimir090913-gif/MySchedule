@@ -23,13 +23,49 @@ jobs:
       - name: Extract project
         run: unzip -q MySchedule-project.zip -d project
 
+      - name: Install offline Russian OCR
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import urllib.request
+
+          roots = list(Path("project").rglob("app/build.gradle"))
+          if not roots:
+              raise SystemExit("app/build.gradle not found")
+
+          gradle = roots[0]
+          s = gradle.read_text()
+
+          dep = "implementation 'cz.adaptech.tesseract4android:tesseract4android:4.7.0'"
+          if dep not in s:
+              pos = s.rfind("dependencies {")
+              if pos < 0:
+                  raise SystemExit("dependencies block not found")
+              pos += len("dependencies {")
+              s = s[:pos] + "\n    " + dep + s[pos:]
+              gradle.write_text(s)
+
+          assets = gradle.parent / "src/main/assets/tessdata"
+          assets.mkdir(parents=True, exist_ok=True)
+
+          url = "https://github.com/tesseract-ocr/tessdata_fast/raw/main/rus.traineddata"
+          target = assets / "rus.traineddata"
+
+          if not target.exists():
+              urllib.request.urlretrieve(url, target)
+
+          if target.stat().st_size < 1000000:
+              raise SystemExit("Russian OCR model download failed")
+
+          print("Russian offline OCR model installed")
+          PY
+
       - name: Rename app and widget
         run: |
           python3 - <<'PY'
           from pathlib import Path
           import re
 
-          # Название приложения
           for f in Path("project").rglob("strings.xml"):
               s = f.read_text()
               s, n = re.subn(
@@ -41,7 +77,6 @@ jobs:
               if n:
                   f.write_text(s)
 
-          # Название под иконкой
           for f in Path("project").rglob("AndroidManifest.xml"):
               s = f.read_text()
               if re.search(r'android:label="[^"]*"', s):
@@ -60,14 +95,12 @@ jobs:
                   )
               f.write_text(s)
 
-          # Название внутри приложения
           for f in Path("project").rglob("MainActivity.java"):
               s = f.read_text()
               s = s.replace("MYSCHEDULE  ✦", "МОЁ РАСПИСАНИЕ  ✦")
               s = s.replace("MYSCHEDULE ✦", "МОЁ РАСПИСАНИЕ ✦")
               f.write_text(s)
 
-          # Исправление текста виджета
           for f in Path("project").rglob("ScheduleWidgetProvider.java"):
               s = f.read_text()
               s = s.replace(
@@ -76,7 +109,6 @@ jobs:
               )
               f.write_text(s)
 
-          # Имя Gradle-проекта
           for f in list(Path("project").rglob("settings.gradle")) + list(Path("project").rglob("settings.gradle.kts")):
               s = f.read_text()
               s = re.sub(
@@ -115,7 +147,7 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          import re, shutil
+          import shutil
 
           manifests = list(Path("project").rglob("AndroidManifest.xml"))
           if not manifests:
@@ -124,18 +156,19 @@ jobs:
           manifest = manifests[0]
           res = manifest.parent / "res"
           (res / "drawable-nodpi").mkdir(parents=True, exist_ok=True)
+
           shutil.copy2(
               "myschedule_icon.png",
               res / "drawable-nodpi" / "ic_launcher.png"
           )
 
           content = manifest.read_text()
-          content = re.sub(
-              r'<application\b',
-              '<application android:icon="@drawable/ic_launcher"',
-              content,
-              count=1
-          )
+          if 'android:icon=' not in content:
+              content = content.replace(
+                  '<application',
+                  '<application android:icon="@drawable/ic_launcher"',
+                  1
+              )
           manifest.write_text(content)
           PY
 
