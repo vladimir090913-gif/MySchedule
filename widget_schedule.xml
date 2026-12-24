@@ -1,0 +1,16 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:padding="16dp"
+    android:background="#17171D">
+    <TextView android:id="@+id/widget_day" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="СЕГОДНЯ" android:textColor="#A1A1AA" android:textSize="10sp" android:letterSpacing="0.12" />
+    <TextView android:id="@+id/widget_title" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="5dp" android:text="Нет уроков" android:textColor="#FFFFFF" android:textStyle="bold" android:textSize="22sp" />
+    <TextView android:id="@+id/widget_subtitle" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="3dp" android:text="Добавь расписание" android:textColor="#C4B5FD" android:textSize="13sp" />
+    <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="12dp" android:layout_marginBottom="10dp" android:background="#34343D" />
+    <TextView android:id="@+id/widget_next_label" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="ДАЛЬШЕ" android:textColor="#A1A1AA" android:textSize="10sp" android:letterSpacing="0.12" />
+    <TextView android:id="@+id/widget_next" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="4dp" android:text="Открой приложение и добавь уроки" android:textColor="#E4E4E7" android:textSize="14sp" />
+</LinearLayout>
