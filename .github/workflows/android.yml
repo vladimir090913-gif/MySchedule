@@ -1,4 +1,3 @@
-
 name: Build MySchedule APK
 
 on:
@@ -7,6 +6,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - uses: actions/checkout@v4
 
@@ -21,6 +21,30 @@ jobs:
 
       - name: Extract project
         run: unzip -q MySchedule-project.zip -d project
+
+      - name: Fix widget layout
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          files = list(Path("project").rglob("widget_schedule.xml"))
+          if not files:
+              raise SystemExit("Widget layout not found")
+
+          for f in files:
+              s = f.read_text()
+              s, n = re.subn(
+                  r'<View\b[^>]*/>',
+                  '<TextView android:layout_width="match_parent" android:layout_height="1dp" android:background="#34343D" android:text="" />',
+                  s,
+                  count=1
+              )
+              if n == 0:
+                  raise SystemExit("Divider not found")
+              f.write_text(s)
+              print("Widget layout fixed:", f)
+          PY
 
       - name: Install launcher icon
         run: |
@@ -38,7 +62,12 @@ jobs:
           shutil.copy2("myschedule_icon.png", res / "drawable-nodpi" / "ic_launcher.png")
 
           content = manifest.read_text()
-          content = re.sub(r'<application\b', '<application android:icon="@drawable/ic_launcher"', content, count=1)
+          content = re.sub(
+              r'<application\b',
+              '<application android:icon="@drawable/ic_launcher"',
+              content,
+              count=1
+          )
           manifest.write_text(content)
           print("Launcher icon installed:", manifest)
           PY
@@ -54,4 +83,3 @@ jobs:
         with:
           name: MySchedule-APK
           path: project/**/build/outputs/apk/debug/*.apk
-
