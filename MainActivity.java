@@ -5,7 +5,6 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.TimePickerDialog;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
@@ -297,28 +296,46 @@ public class MainActivity extends Activity {
     private Bitmap improveBitmap(Bitmap source) {
         int w = source.getWidth();
         int h = source.getHeight();
-        float scale = Math.min(2.0f,Math.min(2400f/w,3200f/h));
+
+        float scale = Math.min(2.0f,
+            Math.min(2400f / w, 3200f / h));
+
         if (scale < 1f) scale = 1f;
 
-        int nw = Math.max(1,(int)(w*scale));
-        int nh = Math.max(1,(int)(h*scale));
-        Bitmap enlarged = Bitmap.createBitmap(nw,nh,Bitmap.Config.ARGB_8888);
+        int nw = Math.max(1, (int)(w * scale));
+        int nh = Math.max(1, (int)(h * scale));
+
+        Bitmap enlarged = Bitmap.createBitmap(
+            nw, nh, Bitmap.Config.ARGB_8888
+        );
+
         Canvas canvas = new Canvas(enlarged);
         Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
-        canvas.drawBitmap(source,null,
-            new android.graphics.Rect(0,0,nw,nh),paint);
 
-        int[] pixels = new int[nw*nh];
-        enlarged.getPixels(pixels,0,nw,nh);
+        canvas.drawBitmap(source, null,
+            new android.graphics.Rect(0, 0, nw, nh), paint);
 
-        for (int i=0;i<pixels.length;i++) {
+        int[] pixels = new int[nw * nh];
+
+        enlarged.getPixels(pixels, 0, nw, 0, 0, nw, nh);
+
+        for (int i = 0; i < pixels.length; i++) {
             int c = pixels[i];
-            int gray = (int)(Color.red(c)*0.299 +
-                Color.green(c)*0.587 + Color.blue(c)*0.114);
-            gray = Math.max(0,Math.min(255,(gray-128)*1.45f+128));
-            pixels[i] = Color.rgb(gray,gray,gray);
+
+            int gray = (int)(
+                Color.red(c) * 0.299 +
+                Color.green(c) * 0.587 +
+                Color.blue(c) * 0.114
+            );
+
+            gray = (int)Math.max(0,
+                Math.min(255, (gray - 128) * 1.45f + 128));
+
+            pixels[i] = Color.rgb(gray, gray, gray);
         }
-        enlarged.setPixels(pixels,0,nw,0,nw,nh);
+
+        enlarged.setPixels(pixels, 0, nw, 0, 0, nw, nh);
+
         return enlarged;
     }
 
