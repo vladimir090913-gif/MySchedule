@@ -23,26 +23,32 @@ jobs:
       - name: Extract project
         run: unzip -q MySchedule-project.zip -d project
 
-      - name: Install offline Russian OCR
+      - name: Install Russian offline OCR
         run: |
           python3 - <<'PY'
           from pathlib import Path
           import urllib.request
 
-          roots = list(Path("project").rglob("app/build.gradle"))
-          if not roots:
-              raise SystemExit("app/build.gradle not found")
+          candidates = list(Path("project").rglob("build.gradle"))
+          candidates = [p for p in candidates if p.parent.name == "app"]
 
-          gradle = roots[0]
+          if not candidates:
+              candidates = [p for p in Path("project").rglob("build.gradle.kts") if p.parent.name == "app"]
+
+          if not candidates:
+              raise SystemExit("App Gradle file not found")
+
+          gradle = candidates[0]
           s = gradle.read_text()
+          dep = "cz.adaptech.tesseract4android:tesseract4android:4.7.0"
 
-          dep = "implementation 'cz.adaptech.tesseract4android:tesseract4android:4.7.0'"
           if dep not in s:
-              pos = s.rfind("dependencies {")
-              if pos < 0:
-                  raise SystemExit("dependencies block not found")
-              pos += len("dependencies {")
-              s = s[:pos] + "\n    " + dep + s[pos:]
+              if gradle.name.endswith(".kts"):
+                  block = '\ndependencies {\n    implementation("' + dep + '")\n}\n'
+              else:
+                  block = "\ndependencies {\n    implementation '" + dep + "'\n}\n"
+
+              s += block
               gradle.write_text(s)
 
           assets = gradle.parent / "src/main/assets/tessdata"
@@ -50,14 +56,12 @@ jobs:
 
           url = "https://github.com/tesseract-ocr/tessdata_fast/raw/main/rus.traineddata"
           target = assets / "rus.traineddata"
-
-          if not target.exists():
-              urllib.request.urlretrieve(url, target)
+          urllib.request.urlretrieve(url, target)
 
           if target.stat().st_size < 1000000:
               raise SystemExit("Russian OCR model download failed")
 
-          print("Russian offline OCR model installed")
+          print("Russian OCR model installed")
           PY
 
       - name: Rename app and widget
@@ -181,5 +185,5 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Моё-расписание-APK
+          name: Moe-raspisanie-APK
           path: project/**/build/outputs/apk/debug/*.apk
